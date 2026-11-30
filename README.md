@@ -30,6 +30,8 @@ The agent searches application logs through MCP rather than receiving the full l
 
 ## Evaluation
 
+All experiments ran on a single NVIDIA GeForce RTX 5090 (32 GB VRAM), using vLLM on RunPod Serverless. The maximum context length was set to 40,960 tokens in vLLM, with a sampling temperature of 0.2.
+
 Qwen3-8B is evaluated on 55 labeled LogHub Hadoop applications (11 Normal, 28 Machine down, 7 Network disconnection, 9 Disk full). The first three versions use five runs each; v2.3 and v2.4 currently use one run each. Output-token budgets and context management changed during development, so differences cannot be attributed to retrieval alone.
 
 ### Retrieval versions
