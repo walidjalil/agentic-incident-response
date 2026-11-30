@@ -23,3 +23,4 @@ playground.py
 
 # Large datasets
 datasets/loghub/hadoop/full/
+vector_db/
