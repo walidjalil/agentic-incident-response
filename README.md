@@ -18,7 +18,8 @@ The Hadoop retrieval tool exposed through MCP depends on the evaluation version.
 - `search_runbooks(query, top_k=3)` — embedding search over troubleshooting runbooks.
 - `search_logs(application_id, query, limit=20, start_line=1)` — literal substring search, with source file and line numbers.
 - `search_logs_bm25_v1(application_id, query, limit=20)` — BM25 over individual log lines.
-- `search_logs_bm25_v2(application_id, query, limit=5, chunk_size=50, overlap=10)` — BM25 over consecutive log chunks, returning up to five chunks with source files and line ranges.
+- `search_logs_bm25_v2(application_id, query, limit=2, chunk_size=50, overlap=10)` — BM25 over log chunks, returning up to five matches with source files and line ranges.
+- `search_logs_dense(application_id, query, limit=2)` — BGE-M3 semantic search in Qdrant, filtered by application ID (up to five chunks).
 
 ## RAG
 
@@ -26,23 +27,21 @@ Runbook retrieval is exposed as an MCP tool rather than invoked automatically. R
 
 ## Hadoop logs
 
-The agent searches application logs through MCP rather than receiving the full logs in context. The labeled LogHub Hadoop dataset covers Normal, Machine down, Network disconnection and Disk full. The smaller `Hadoop_2k` sample is used for development and debugging.
+The agent searches application logs through MCP rather than receiving the full logs in context. The labeled LogHub Hadoop dataset covers Normal, Machine down, Network disconnection and Disk full. The smaller `Hadoop_2k` sample is used for development and debugging. Dense retrieval uses normalized 1024-dimensional BGE-M3 embeddings of 50-line chunks with 10-line overlap, stored in a persistent local Qdrant database and ranked by cosine similarity.
 
 ## Evaluation
 
-All experiments ran on a single NVIDIA GeForce RTX 5090 (32 GB VRAM), using vLLM on RunPod Serverless. The maximum context length was set to 40,960 tokens in vLLM, with a sampling temperature of 0.2.
-
-Qwen3-8B is evaluated on 55 labeled LogHub Hadoop applications (11 Normal, 28 Machine down, 7 Network disconnection, 9 Disk full). The first three versions use five runs each; v2.3 and v2.4 currently use one run each. Output-token budgets and context management changed during development, so differences cannot be attributed to retrieval alone.
+Qwen3-8B is evaluated on 55 labeled LogHub Hadoop applications (11 Normal, 28 Machine down, 7 Network disconnection, 9 Disk full). The first three versions use five runs each; v2.3, v2.4 and v3 use one run each. The model runs via vLLM on RunPod (RTX 5090, 32 GB VRAM, 40,960-token context limit, temperature 0.2). Prompting, chunk overlap, output budgets and context management differ across versions, so differences cannot be attributed to retrieval alone.
 
 ### Retrieval versions
 
 - **v1:** Case-insensitive literal substring search.
 - **v2.1:** BM25 over individual log lines.
-- **v2.2:** BM25 over 50-line chunks with 10-line overlap, at most five chunks per search. Older tool responses are shortened in model context but retained locally; output limit: 6,000 tokens.
+- **v2.2:** BM25 over 50-line chunks, at most five chunks per search. Older tool responses are shortened in model context but retained locally; output limit: 6,000 tokens.
 - **v2.3:** v2.2 with few-shot prompting.
 - **v2.4:** v2.3 with revised context management.
-- **v3:** Embedding search with cosine similarity (planned).
-- **v4:** Embedding search + reranker (planned).
+- **v3:** BGE-M3 dense retrieval with Qdrant, few-shot prompting and context management.
+- **v4:** Hybrid retrieval (BM25 + dense, RRF; planned).
 
 ### Overall results
 
@@ -53,6 +52,7 @@ Qwen3-8B is evaluated on 55 labeled LogHub Hadoop applications (11 Normal, 28 Ma
 | v2.2 | 5 | 28.7% | 0.329 | 0.216 |
 | v2.3 | 1 | 58.2% | 0.570 | 0.598 |
 | v2.4 | 1 | **69.1%** | **0.671** | **0.705** |
+| v3 | 1 | 43.6% | 0.465 | 0.426 |
 
 Majority-class baseline: 50.9% accuracy (always predicting Machine down).
 
@@ -67,8 +67,9 @@ Each cell shows **recall (%) / F1**. F1 is reported as zero for classes with no 
 | v2.2 | 52.7 / 0.343 | 0.0 / 0.000 | 77.1 / 0.316 | 51.1 / 0.657 |
 | v2.3 | 63.6 / 0.519 | 50.0 / 0.651 | 85.7 / 0.522 | 55.6 / 0.588 |
 | v2.4 | 63.6 / 0.609 | 64.3 / 0.766 | 85.7 / 0.571 | 77.8 / 0.737 |
+| v3 | 63.6 / 0.467 | 21.4 / 0.343 | 71.4 / 0.385 | 66.7 / 0.667 |
 
-Multi-line retrieval alone (v2.2) improved Disk full F1 but reduced overall accuracy (79/275 correct). The model never predicted Machine down. With few-shot prompting (v2.3), accuracy rose to 32/55; revised context management (v2.4) reached 38/55. Machine down and Disk full recall improved, but seven Machine down cases were still classified as Network disconnection. More runs and controlled comparisons are needed to confirm these gains.
+Multi-line retrieval alone (v2.2) improved Disk full F1 but reduced overall accuracy (79/275 correct). The model never predicted Machine down. With few-shot prompting (v2.3), accuracy rose to 32/55; revised context management (v2.4) reached 38/55. Machine down and Disk full recall improved, but seven Machine down cases were still classified as Network disconnection. Dense retrieval (v3) reached 24/55, including one invalid JSON output counted as incorrect. Machine down recall dropped to 21.4%, with 11 cases predicted as Network disconnection. The BM25 wrapper did not forward its overlap argument in the inspected code (underlying default: 5); v3 uses 10. Controlled comparisons are needed to isolate retrieval effects.
 
 ## Architecture
 
@@ -86,14 +87,15 @@ flowchart TD
     C -->|No| F[Final answer]
     G[Runbooks] --> H
     J[LogHub Hadoop logs] --> I
+    I --- K[BM25 / BGE-M3 + Qdrant]
 ```
 
 ## Stack
 
-Python · Qwen3-8B · vLLM · RunPod Serverless · MCP · SentenceTransformers · NumPy · requests · LogHub · BM25S
+Python · Qwen3-8B · vLLM · RunPod Serverless · MCP · SentenceTransformers · NumPy · requests · LogHub · BM25S · BGE-M3 · Qdrant
 
 ## Next steps
 
-- compare BM25 with embedding search and hybrid retrieval
+- implement and evaluate hybrid retrieval (BM25 + dense, RRF)
 - add a reranker and repeat the evaluation
 - evaluate context-management trade-offs, accuracy, per-class metrics and latency across versions

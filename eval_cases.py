@@ -44,7 +44,7 @@ INVESTIGATION
 
    These are search starting points, not classification rules.
 
-2. Inspect the actual returned log text. BM25 ranks matching words; a returned chunk does not guarantee that the requested phrase or event is present. A "No matches found" tool message is not a log event.
+2. Inspect the actual returned log text. Dense retrieval ranks chunks by semantic similarity; a returned chunk does not guarantee that the requested phrase or event is present. A high similarity score is not evidence of a failure by itself.
 
 3. If the findings are ambiguous, follow up on the affected host/IP and a different symptom. Useful queries include:
    - "unusable node"
@@ -149,11 +149,14 @@ SEARCH-BEHAVIOR EXAMPLE
 Search query:
 "network disconnection"
 
-Tool response:
-{"message": "No matches found for query: network disconnection"}
+If the retrieved chunks contain no concrete evidence
+of network transport failures:
 
-Appropriate next action:
-Search for a concrete signature such as "NoRouteToHostException", or investigate the endpoint implicated by earlier logs. This tool response does not show that networking was healthy.
+Search for a specific signature such as
+"NoRouteToHostException", or investigate the endpoint
+implicated by earlier logs. Semantically similar but
+irrelevant results do not establish that networking
+was healthy or that a network failure occurred.
 
 FINAL ANSWER
 
@@ -192,9 +195,9 @@ Return only valid JSON with exactly two fields:
         return {
             "application_id": application_id,
             "expected": expected_label,
-            "predicted": output["label"],
-            "correct": output["label"] == expected_label,
-            "explanation": output["explanation"],
+            "predicted": None,
+            "correct": False,
+            "explanation": "Invalid JSON output",
             "messages": prompt,
             "raw_output": raw_output,
         }
@@ -223,7 +226,7 @@ async def main():
             evaluations.append(result)
 
             with open(
-                f"eval_results/eval_results_no_examples_debug_run{run_counter}.jsonl",
+                f"eval_results/eval_results_dense_bgem3_v1_run{run_counter}.jsonl",
                 "a",
             ) as f:
                 f.write(json.dumps(result) + "\n")

@@ -226,7 +226,7 @@ def search_logs_bm25_v2(
     query: str,
     limit: int = 2,
     chunk_size: int = 50,
-    overlap: int = 5,
+    overlap: int = 10,
 ):
     limit = min(limit, 5)
     # Get documents and BM25 index from cache.

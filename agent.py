@@ -182,8 +182,8 @@ async def run_agent(prompt):
 
                     tool_args_dict = json.loads(a["function"]["arguments"])
 
-                    # print("\nQwen chose: ", tool_name)
-                    # print("Arguments:", tool_args_dict)
+                    print("\nQwen chose: ", tool_name)
+                    print("Arguments:", tool_args_dict)
 
                     tool_result = await call_mcp_tool(
                         client,
@@ -227,11 +227,11 @@ Classify the application as exactly one of:
 - Disk full
 
 Search instructions:
-- BM25 uses lexical matching, so use short, focused queries.
+- Dense retrieval uses semantic similarity, so use short, focused queries describing specific failure indicators.
 - Perform at least two separate searches targeting different failure indicators.
 - Search separately for node availability, container failures, network connectivity, and storage problems.
 - Include at least one query targeting node availability, using terms such as "node" or "lost".
-- Do not combine all failure categories into one BM25 query.
+- Do not combine all failure categories into one query.
 - Relevant evidence may appear in INFO logs, not only WARN or ERROR.
 
 Diagnostic guidance:

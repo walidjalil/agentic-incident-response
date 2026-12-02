@@ -6,42 +6,97 @@ Created on Mon Nov 30 08:46:51 2026
 @author: walidajalil
 """
 
+from incident_tools import HADOOP_DIR
+from incident_tools import load_application_log_chunks
 from sentence_transformers import SentenceTransformer
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, VectorParams, PointStruct
+
+# Import Universally Unique Identifier:
+from uuid import uuid5, NAMESPACE_URL
+
+
+def index_all_applications():
+    for app_dir in sorted(HADOOP_DIR.iterdir()):
+        if not app_dir.is_dir():
+            continue
+
+        app = app_dir.name
+
+        if is_application_indexed(app):
+            print(f"Skipping {app}: already indexed")
+            continue
+
+        print(f"Indexing {app}")
+
+        count = index_application(app)
+
+        print(f"Indexed {count} chunks")
+
+
+def embed_application(app):
+    chunks = load_application_log_chunks(app, chunk_size=50, overlap=10)
+
+    texts = [chunk["text"] for chunk in chunks]
+
+    embeddings = model.encode(
+        texts, batch_size=1, normalize_embeddings=True, show_progress_bar=True
+    )
+
+    return chunks, embeddings
+
+
+def index_application(app):
+    chunks, embeddings = embed_application(app)
+
+    points = []
+    for chunk, embedding in zip(chunks, embeddings):
+        point_id = str(
+            uuid5(
+                NAMESPACE_URL, f"{app}/{chunk['source']}/{chunk['start_line']}"
+            )
+        )
+        point = PointStruct(
+            id=point_id,
+            vector=embedding.tolist(),
+            payload={"application_id": app, **chunk},
+        )
+        points.append(point)
+
+    client.upsert(collection_name=collection_name, points=points)
+
+    return len(points)
+
+
+def count_indexed_chunks(app):
+    result = client.count(
+        collection_name=collection_name,
+        count_filter=Filter(
+            must=[
+                FieldCondition(
+                    key="application_id", match=MatchValue(value=app)
+                )
+            ]
+        ),
+        exact=True,
+    )
+
+    return result.count
+
+
+def is_application_indexed(app):
+    chunks = load_application_log_chunks(app, chunk_size=50, overlap=10)
+
+    return len(chunks) == count_indexed_chunks(app)
 
 
 # USE BGE-M3. A model capable of hybrid serch.
 model = SentenceTransformer("BAAI/bge-m3")
 
-documents = [
-    "DataNode lost connection to NameNode",
-    "Disk space exhausted on worker node",
-    "Application completed successfully",
-    "Connection refused by remote host",
-    "Heartbeat timeout detected",
-]
-
-embeddings = model.encode(documents, normalize_embeddings=True)
-
-print(embeddings.shape)
-print(embeddings[0])
-
-
-query = "Network communication failure"
-
-query_embedding = model.encode(query, normalize_embeddings=True)
-# Since the embedding vectors are normalized, cosine simlarity equals scalar product.
-scores = embeddings @ query_embedding
-
-for idx in scores.argsort()[::-1]:
-    print(f"{scores[idx]:.4f} | {documents[idx]}")
-print("---------------------------------------------------")
 # create a Qdrant client and a folder called vector_db
 client = QdrantClient(path="./vector_db")
 
-# Collections are like tables in SQL.
-collection_name = "hadoop_logs"
+collection_name = "hadoop_chunks_50_10"
 
 if not client.collection_exists(collection_name):
     client.create_collection(
@@ -49,22 +104,39 @@ if not client.collection_exists(collection_name):
         vectors_config=VectorParams(size=1024, distance=Distance.COSINE),
     )
 
-# A point is equivalent to a row in a table. Mainly consists of 3 items: id, vector and payload.
-points = [
-    PointStruct(
-        id=i, vector=embedding.tolist(), payload={"text": documents[i]}
+print("---------------------------------------------------")
+
+
+# Dense retrieval:
+from qdrant_client.models import Filter, FieldCondition, MatchValue
+
+
+def search_logs_dense(app, query, limit=5):
+    query_embedding = model.encode(query, normalize_embeddings=True)
+
+    query_filter = Filter(
+        must=[
+            FieldCondition(key="application_id", match=MatchValue(value=app))
+        ]
     )
-    for i, embedding in enumerate(embeddings)
-]
 
-client.upsert(collection_name=collection_name, points=points)
+    results = client.query_points(
+        collection_name=collection_name,
+        query=query_embedding.tolist(),
+        query_filter=query_filter,
+        limit=limit,
+    ).points
 
-# Search in the vector db:
-results = client.query_points(
-    collection_name=collection_name, query=query_embedding.tolist(), limit=5
-).points
+    matches = []
 
-for result in results:
-    print(f"{result.score:.4f} | {result.payload['text']}")
+    for result in results:
+        matches.append({**result.payload, "score": result.score})
 
-client.close()
+    return matches
+
+
+if __name__ == "__main__":
+    try:
+        index_all_applications()
+    finally:
+        client.close()

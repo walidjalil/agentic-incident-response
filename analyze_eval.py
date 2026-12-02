@@ -16,9 +16,7 @@ def load_eval_results():
     runs = {}
 
     for file_path in sorted(
-        Path(".").glob(
-            "eval_results/eval_results_fewshot_v2_clean_run_with_tools*.jsonl"
-        )
+        Path(".").glob("eval_results/eval_results_dense_bgem3_v1_run*.jsonl")
     ):
         results = []
 
@@ -49,6 +47,7 @@ def accuracy_per_run(runs):
 accuracies = accuracy_per_run(runs)
 print(accuracies)
 print("----------------------------------")
+
 
 def calc_mean(accuracies):
     return np.array(list(accuracies.values())).mean()
