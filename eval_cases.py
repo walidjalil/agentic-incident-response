@@ -44,7 +44,11 @@ INVESTIGATION
 
    These are search starting points, not classification rules.
 
-2. Inspect the actual returned log text. Dense retrieval ranks chunks by semantic similarity; a returned chunk does not guarantee that the requested phrase or event is present. A high similarity score is not evidence of a failure by itself.
+2. Inspect the actual returned log text. Hybrid retrieval
+combines lexical and semantic relevance. Returned chunks
+may be related to the query without containing the exact
+phrase or event. Retrieval relevance is not diagnostic
+evidence. A "No matches found" tool message is not a log event.
 
 3. If the findings are ambiguous, follow up on the affected host/IP and a different symptom. Useful queries include:
    - "unusable node"
@@ -226,7 +230,7 @@ async def main():
             evaluations.append(result)
 
             with open(
-                f"eval_results/eval_results_dense_bgem3_v1_run{run_counter}.jsonl",
+                f"eval_results/eval_results_hybrid_rrf_run{run_counter}.jsonl",
                 "a",
             ) as f:
                 f.write(json.dumps(result) + "\n")

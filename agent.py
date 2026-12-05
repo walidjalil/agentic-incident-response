@@ -182,8 +182,8 @@ async def run_agent(prompt):
 
                     tool_args_dict = json.loads(a["function"]["arguments"])
 
-                    print("\nQwen chose: ", tool_name)
-                    print("Arguments:", tool_args_dict)
+                    # print("\nQwen chose: ", tool_name)
+                    # print("Arguments:", tool_args_dict)
 
                     tool_result = await call_mcp_tool(
                         client,

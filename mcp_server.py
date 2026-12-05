@@ -10,6 +10,7 @@ from mcp.server import MCPServer
 import incident_tools
 from rag import retrieve
 import embedding_retrieval
+from hybrid_retrieval import search_logs_hybrid
 
 # Import Literal, this is on order to replace enum in the JSON-dict for input arguments.
 # Literal ----> samma som enum["a", "b", "c"]
@@ -80,7 +81,7 @@ def search_logs_bm25_v2(
 )
 '''
 
-
+'''
 @mcp.tool()
 def search_logs_dense(
     application_id: str,
@@ -91,6 +92,15 @@ def search_logs_dense(
     Ranks log chunks by semantic similarity to the query
     and returns the top matches."""
     return embedding_retrieval.search_logs_dense(application_id, query, limit)
+'''
+
+
+@mcp.tool()
+def hadoop_search_logs_hybrid(application_id: str, query: str, limit: int = 2):
+    """Search Hadoop application logs using BM25 and
+    semantic retrieval combined through reciprocal rank fusion."""
+
+    return search_logs_hybrid(application_id, query, limit)
 
 
 if __name__ == "__main__":

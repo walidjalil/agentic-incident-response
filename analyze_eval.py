@@ -16,7 +16,7 @@ def load_eval_results():
     runs = {}
 
     for file_path in sorted(
-        Path(".").glob("eval_results/eval_results_dense_bgem3_v1_run*.jsonl")
+        Path(".").glob("eval_results/eval_results_hybrid_rrf_run*.jsonl")
     ):
         results = []
 
