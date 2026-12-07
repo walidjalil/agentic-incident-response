@@ -2,7 +2,7 @@
 
 An LLM-based agent for investigating and diagnosing system incidents through iterative tool calling and retrieval. The agent uses MCP to access logs, service metrics, deployment information and troubleshooting runbooks, deciding which evidence to retrieve as the investigation progresses.
 
-The project covers two incident investigation scenarios: a simulated API failure and failure classification on a real-world Hadoop log corpus from LogHub containing **over 35 million tokens**. Rather than processing the full logs, the agent selectively retrieves relevant evidence through iterative tool calls. The experiments evaluate retrieval, prompting and context management using Qwen3-8B and Qwen4-35B-A3B-FP8, with GPT-6.2 (XHigh reasoning) as an external comparison. The best agent configuration reaches **72.7% accuracy (40/55)**, up from 31.3% with literal substring search.
+The project covers two incident investigation scenarios: a simulated API failure and failure classification on a real-world Hadoop log corpus from LogHub containing **over 35 million tokens**. Rather than processing the full logs, the agent selectively retrieves relevant evidence through iterative tool calls. The experiments evaluate retrieval, prompting and context management using Qwen3-8B and Qwen4-35B-A3B-FP8, with zero-shot and few-shot GPT-6.2 (XHigh reasoning) runs as external comparisons. The best agent configuration reaches **72.7% accuracy (40/55)**, up from 31.3% with literal substring search. GPT-6.2 reaches 61.8% with zero-shot prompting and 70.9% with few-shot prompting.
 
 ## How it works
 
@@ -32,7 +32,7 @@ The agent searches application logs through MCP rather than receiving the full l
 
 ## Evaluation
 
-Evaluation uses 55 labeled LogHub Hadoop applications (11 Normal, 28 Machine down, 7 Network disconnection, 9 Disk full). The first three versions use five runs each; subsequent versions and the external comparison use one run each. Both Qwen models run via vLLM on RunPod at temperature 0.2: Qwen3-8B on an RTX 5090 (32 GB VRAM, 40,960-token context limit) and Qwen4-35B-A3B-FP8 on a 96 GB GPU (1,048,576-token context limit). The Qwen4 experiments retain the same agent architecture, retrieval implementations and core few-shot prompt structure, with larger context and output budgets and adjusted retrieval limits. Neither model is fine-tuned.
+Evaluation uses 55 labeled LogHub Hadoop applications (11 Normal, 28 Machine down, 7 Network disconnection, 9 Disk full). The first three versions use five runs each; subsequent versions and each external comparison use one run. Both Qwen models run via vLLM on RunPod at temperature 0.2: Qwen3-8B on an RTX 5090 (32 GB VRAM, 40,960-token context limit) and Qwen4-35B-A3B-FP8 on a 96 GB GPU (1,048,576-token context limit). The Qwen4 experiments retain the same agent architecture, retrieval implementations and core few-shot prompt structure, with larger context and output budgets and adjusted retrieval limits. Neither model is fine-tuned.
 
 ### Evaluation versions
 
@@ -47,7 +47,8 @@ Evaluation uses 55 labeled LogHub Hadoop applications (11 Normal, 28 Machine dow
 - **v5.1:** v5 with an expanded diagnostic prompt, increased retrieval limits, up to 20 agent iterations and reasoning fallback.
 - **v5.2:** Return to the shorter v5 prompt, with default retrieval limit 5 and configured cap 10.
 - **v6:** Qwen4 hybrid RRF with the v5.2 prompt adapted only to describe hybrid retrieval; ten candidates per method, default return limit 5, cap 10.
-- **External:** GPT-6.2 (XHigh reasoning) with the full log corpus uploaded, a general diagnostic prompt and freedom to use programmatic analysis, without the custom MCP agent or its few-shot examples. The prompt prohibits internet access and prior conversation context.
+- **GPT-6.2 (zero-shot):** XHigh reasoning with the full log corpus uploaded, a general diagnostic prompt and unrestricted local analysis within available resources.
+- **GPT-6.2 (few-shot):** Same setup, using a prompt adapted from v5.2 with the same four examples and core diagnostic instructions. Both external runs prohibit internet access and prior conversation context.
 
 ### Overall results
 
@@ -64,9 +65,10 @@ Evaluation uses 55 labeled LogHub Hadoop applications (11 Normal, 28 Machine dow
 | v5.1 | 1 | 65.5% | 0.656 | 0.677 |
 | v5.2 | 1 | **72.7%** | **0.717** | **0.747** |
 | v6 | 1 | 70.9% | 0.693 | 0.722 |
-| GPT-6.2 (XHigh) | 1 | 61.8% | 0.613 | 0.630 |
+| GPT-6.2 zero-shot (XHigh) | 1 | 61.8% | 0.613 | 0.630 |
+| GPT-6.2 few-shot (XHigh) | 1 | 70.9% | 0.695 | 0.726 |
 
-Majority-class baseline: 50.9% accuracy (always predicting Machine down). For Qwen4, complete JSON objects are extracted from responses containing surrounding text; one non-extractable response in v5.1 is counted as incorrect.
+Majority-class baseline: 50.9% accuracy (always predicting Machine down).
 
 ### Per-class results
 
@@ -85,24 +87,27 @@ Each cell shows **recall (%) / F1**. F1 is reported as zero for classes with no 
 | v5.1 | 81.8 / 0.562 | 60.7 / 0.723 | 71.4 / 0.625 | 55.6 / 0.714 |
 | v5.2 | 81.8 / 0.562 | 75.0 / 0.824 | 71.4 / 0.769 | 55.6 / 0.714 |
 | v6 | 72.7 / 0.552 | 75.0 / 0.792 | 71.4 / 0.714 | 55.6 / 0.714 |
-| GPT-6.2 (XHigh) | 45.5 / 0.435 | 60.7 / 0.708 | 100 / 0.875 | 55.6 / 0.435 |
+| GPT-6.2 zero-shot (XHigh) | 45.5 / 0.435 | 60.7 / 0.708 | 100 / 0.875 | 55.6 / 0.435 |
+| GPT-6.2 few-shot (XHigh) | 63.6 / 0.483 | 78.6 / 0.815 | 71.4 / 0.769 | 55.6 / 0.714 |
 
 ### Findings
 
-Chunk retrieval alone (v2.2) reduced accuracy; few-shot prompting and revised context management improved it to 69.1% (v2.4). Dense and hybrid retrieval underperformed BM25 with Qwen3. One possible explanation is that semantically related chunks displace exact diagnostic signatures in the ranking.
+Few-shot prompting and revised context management increased Qwen3 accuracy from 28.7% (v2.2) to 69.1% (v2.4). Dense and hybrid retrieval underperformed BM25 with Qwen3; one possible explanation is that semantically related chunks displace exact diagnostic signatures in the ranking.
 
-Qwen4 with BM25 reached 70.9% (v5). The longer prompt and larger retrieval budget in v5.1 yielded 65.5%; restoring the shorter prompt reached **72.7% (40/55)** with 513 tool calls. Most remaining errors are failures classified as Normal. Hybrid with Qwen4 (v6) reached 70.9% (39/55), compared with 50.9% for Qwen3 hybrid. Under Qwen4, BM25 and hybrid differ by only one correct classification; hybrid uses fewer tool calls but returns more log chunks and larger aggregate tool responses. Fewer calls do not establish lower latency or cost.
+Qwen4 retained the same core agent design with larger token and retrieval budgets. The expanded prompt (v5.1) performed worse than v5; returning to the shorter prompt produced the best result, **72.7% (40/55)**. Hybrid (v6) reached 70.9% (39/55), with 32% fewer tool calls but more returned chunks. This does not establish lower latency or cost.
 
-| Qwen4 retrieval | Tool calls | Returned chunks | Empty results | Invalid JSON before extraction |
-| --- | ---: | ---: | ---: | ---: |
-| BM25 (v5.2) | 513 | 1,558 | 168 | 18 |
-| Hybrid (v6) | 349 | 1,746 | 0 | 8 |
+| Qwen4 retrieval | Tool calls | Returned chunks | Empty results |
+| --- | ---: | ---: | ---: |
+| BM25 (v5.2) | 513 | 1,558 | 168 |
+| Hybrid (v6) | 349 | 1,746 | 0 |
 
-GPT-6.2 reached 61.8% (34/55), 10.9 percentage points below v5.2. It correctly identified all seven network disconnections but overpredicted Disk full (5/14 correct, versus 5/5 for v5.2), often inferring storage failures from worker health events and container evictions. Both Qwen agents' best configurations outperformed this external run.
+GPT-6.2 XHigh improved from 61.8% (34/55) to 70.9% (39/55) with the domain-specific prompt and few-shot examples. Disk full precision increased from 35.7% to 100%, while recall stayed at 55.6%. Machine down recall improved, but Network disconnection recall fell from 100% to 71.4%. The few-shot run and Qwen4 BM25 classified 38 applications correctly in common and missed the same 14. Most remaining Qwen4 BM25 errors are failures classified as Normal.
+
+The best custom agent matched or slightly exceeded GPT-6.2 in these runs without fine-tuning, illustrating the value of task-specific retrieval, prompting and agent design on this dataset.
 
 ### Limitations
 
-The same 55 labeled applications were used for iterative development and evaluation, so these results do not establish held-out generalization. Prompting, retrieval limits, chunk overlap and token budgets vary across versions (early BM25 used an effective 5-line overlap rather than 10). The GPT-6.2 comparison is a best-effort system-level evaluation, not a controlled model benchmark: it used a different prompt and tools and correlated events across applications, whereas the Qwen agent investigated each application separately. External tool usage and reasoning consumption were not independently verified. Single-run differences require repeated experiments to assess reliability. The v5.2 and v6 user prompts differ only in the retrieval description, but actual server-side candidate limits, reasoning fallback use and inference costs cannot be independently verified from the saved responses.
+The same 55 applications were used for development and evaluation, and few-shot examples originate from the same dataset. Results therefore do not establish held-out generalization. Prompting, retrieval limits, chunk overlap (5 lines in early BM25, 10 in later versions) and token budgets vary across versions. GPT-6.2 is a best-effort system-level comparison, not a controlled model benchmark: it analyzed the full corpus and could correlate applications, whereas Qwen investigated each separately. The GPT prompting change combines examples and diagnostic guidance. External tool use, reasoning consumption and actual server-side settings were not independently verified. Most configurations were run only once, so small differences should not be overinterpreted.
 
 ## Architecture
 
