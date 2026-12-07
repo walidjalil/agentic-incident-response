@@ -9,8 +9,11 @@ Created on Tue Oct 20 03:48:06 2026
 from mcp.server import MCPServer
 import incident_tools
 from rag import retrieve
-import embedding_retrieval
+
+# import embedding_retrieval
+
 from hybrid_retrieval import search_logs_hybrid
+
 
 # Import Literal, this is on order to replace enum in the JSON-dict for input arguments.
 # Literal ----> samma som enum["a", "b", "c"]
@@ -69,7 +72,7 @@ def search_logs_bm25_v1(
 def search_logs_bm25_v2(
     application_id: str,
     query: str,
-    limit: int = 2,
+    limit: int = 5,
     chunk_size: int = 50,
     overlap: int = 10,
 ) -> list:
@@ -77,8 +80,8 @@ def search_logs_bm25_v2(
     Ranks chunks of rows from logs by relevance to the query and returns
     the top matches. Supports multiple search terms in one query."""
     return incident_tools.search_logs_bm25_v2(
-    application_id, query, limit, chunk_size, overlap
-)
+        application_id, query, limit, chunk_size, overlap
+    )
 '''
 
 '''
@@ -96,15 +99,19 @@ def search_logs_dense(
 
 
 @mcp.tool()
-def hadoop_search_logs_hybrid(application_id: str, query: str, limit: int = 2):
+def hadoop_search_logs_hybrid(application_id: str, query: str, limit: int = 5):
     """Search Hadoop application logs using BM25 and
     semantic retrieval combined through reciprocal rank fusion."""
 
     return search_logs_hybrid(application_id, query, limit)
 
 
+"""
 if __name__ == "__main__":
     try:
         mcp.run()
     finally:
         embedding_retrieval.client.close()
+"""
+if __name__ == "__main__":
+    mcp.run()

@@ -2,7 +2,7 @@
 
 An LLM-based agent for investigating and diagnosing system incidents through iterative tool calling and retrieval. The agent uses MCP to access logs, service metrics, deployment information and troubleshooting runbooks, deciding which evidence to retrieve as the investigation progresses.
 
-The project covers two incident investigation scenarios: a simulated API failure and failure classification on a real-world Hadoop log corpus from LogHub containing **over 35 million tokens**. Rather than processing the full logs, the agent selectively retrieves relevant evidence through iterative tool calls. The experiments evaluate the impact of retrieval methods and context management strategies on classification performance using Qwen3-8B.
+The project covers two incident investigation scenarios: a simulated API failure and failure classification on a real-world Hadoop log corpus from LogHub containing **over 35 million tokens**. Rather than processing the full logs, the agent selectively retrieves relevant evidence through iterative tool calls. The experiments evaluate retrieval, prompting and context management using Qwen3-8B and Qwen4-35B-A3B-FP8, with GPT-6.2 (XHigh reasoning) as an external comparison. The best agent configuration reaches **72.7% accuracy (40/55)**, up from 31.3% with literal substring search.
 
 ## How it works
 
@@ -18,9 +18,9 @@ The Hadoop retrieval tool exposed through MCP depends on the evaluation version.
 - `search_runbooks(query, top_k=3)` — embedding search over troubleshooting runbooks.
 - `search_logs(application_id, query, limit=20, start_line=1)` — literal substring search, with source file and line numbers.
 - `search_logs_bm25_v1(application_id, query, limit=20)` — BM25 over individual log lines.
-- `search_logs_bm25_v2(application_id, query, limit=2, chunk_size=50, overlap=10)` — BM25 over log chunks, returning up to five matches with source files and line ranges.
-- `search_logs_dense(application_id, query, limit=2)` — BGE-M3 semantic search in Qdrant, filtered by application ID (up to five chunks).
-- `search_logs_hybrid(app, query, limit=2)` — BM25 and dense retrieval combined using reciprocal rank fusion (RRF), returning up to five chunks.
+- `search_logs_bm25_v2(application_id, query, limit, chunk_size=50, overlap=10)` — BM25 over log chunks with source files and line ranges; retrieval limits vary by version.
+- `search_logs_dense(application_id, query, limit)` — BGE-M3 semantic search in Qdrant, filtered by application ID.
+- `search_logs_hybrid(app, query, limit)` — BM25 and dense retrieval combined using reciprocal rank fusion (RRF).
 
 ## RAG
 
@@ -28,13 +28,13 @@ Runbook retrieval is exposed as an MCP tool rather than invoked automatically. R
 
 ## Hadoop logs
 
-The agent searches application logs through MCP rather than receiving the full logs in context. The labeled LogHub Hadoop dataset covers Normal, Machine down, Network disconnection and Disk full. The smaller `Hadoop_2k` sample is used for development and debugging. Dense retrieval uses normalized 1024-dimensional BGE-M3 embeddings of 50-line chunks with 10-line overlap, stored in a persistent local Qdrant database and ranked by cosine similarity. Hybrid retrieval uses the same chunking for both methods, retrieves up to five candidates per method, and combines their rankings using reciprocal rank fusion (k=60). Identical chunks are matched by source file and line range. If BM25 returns no matches, the dense ranking is used.
+The agent searches application logs through MCP rather than receiving the full logs in context. The labeled LogHub Hadoop dataset covers Normal, Machine down, Network disconnection and Disk full. The smaller `Hadoop_2k` sample is used for development and debugging. Dense retrieval uses normalized 1024-dimensional BGE-M3 embeddings of 50-line chunks with 10-line overlap, stored in a persistent local Qdrant database and ranked by cosine similarity. Hybrid retrieval uses the same chunking for both methods, retrieves candidates from each method (five per method in v4; ten configured for v6), and combines their rankings using reciprocal rank fusion (k=60). Identical chunks are matched by source file and line range. If BM25 returns no matches, the dense ranking is used.
 
 ## Evaluation
 
-Qwen3-8B is evaluated on 55 labeled LogHub Hadoop applications (11 Normal, 28 Machine down, 7 Network disconnection, 9 Disk full). The first three versions use five runs each; v2.3, v2.4, v3 and v4 use one run each. The model runs via vLLM on RunPod (RTX 5090, 32 GB VRAM, 40,960-token context limit, temperature 0.2). Prompting, chunk overlap, output budgets and context management differ across versions, so differences cannot be attributed to retrieval alone.
+Evaluation uses 55 labeled LogHub Hadoop applications (11 Normal, 28 Machine down, 7 Network disconnection, 9 Disk full). The first three versions use five runs each; subsequent versions and the external comparison use one run each. Both Qwen models run via vLLM on RunPod at temperature 0.2: Qwen3-8B on an RTX 5090 (32 GB VRAM, 40,960-token context limit) and Qwen4-35B-A3B-FP8 on a 96 GB GPU (1,048,576-token context limit). The Qwen4 experiments retain the same agent architecture, retrieval implementations and core few-shot prompt structure, with larger context and output budgets and adjusted retrieval limits. Neither model is fine-tuned.
 
-### Retrieval versions
+### Evaluation versions
 
 - **v1:** Case-insensitive literal substring search.
 - **v2.1:** BM25 over individual log lines.
@@ -43,6 +43,11 @@ Qwen3-8B is evaluated on 55 labeled LogHub Hadoop applications (11 Normal, 28 Ma
 - **v2.4:** v2.3 with revised context management.
 - **v3:** BGE-M3 dense retrieval with Qdrant, few-shot prompting and context management.
 - **v4:** Hybrid retrieval (BM25 + BGE-M3 dense retrieval, RRF), few-shot prompting and context management.
+- **v5:** Qwen4 with BM25, few-shot prompting, 50-line chunks, 10-line overlap, 1,015,808 input and 32,768 output tokens, and up to 10 agent iterations.
+- **v5.1:** v5 with an expanded diagnostic prompt, increased retrieval limits, up to 20 agent iterations and reasoning fallback.
+- **v5.2:** Return to the shorter v5 prompt, with default retrieval limit 5 and configured cap 10.
+- **v6:** Qwen4 hybrid RRF with the v5.2 prompt adapted only to describe hybrid retrieval; ten candidates per method, default return limit 5, cap 10.
+- **External:** GPT-6.2 (XHigh reasoning) with the full log corpus uploaded, a general diagnostic prompt and freedom to use programmatic analysis, without the custom MCP agent or its few-shot examples. The prompt prohibits internet access and prior conversation context.
 
 ### Overall results
 
@@ -52,11 +57,16 @@ Qwen3-8B is evaluated on 55 labeled LogHub Hadoop applications (11 Normal, 28 Ma
 | v2.1 | 5 | 30.2% | 0.333 | 0.257 |
 | v2.2 | 5 | 28.7% | 0.329 | 0.216 |
 | v2.3 | 1 | 58.2% | 0.570 | 0.598 |
-| v2.4 | 1 | **69.1%** | **0.671** | **0.705** |
+| v2.4 | 1 | 69.1% | 0.671 | 0.705 |
 | v3 | 1 | 43.6% | 0.465 | 0.426 |
 | v4 | 1 | 50.9% | 0.498 | 0.533 |
+| v5 | 1 | 70.9% | 0.692 | 0.726 |
+| v5.1 | 1 | 65.5% | 0.656 | 0.677 |
+| v5.2 | 1 | **72.7%** | **0.717** | **0.747** |
+| v6 | 1 | 70.9% | 0.693 | 0.722 |
+| GPT-6.2 (XHigh) | 1 | 61.8% | 0.613 | 0.630 |
 
-Majority-class baseline: 50.9% accuracy (always predicting Machine down).
+Majority-class baseline: 50.9% accuracy (always predicting Machine down). For Qwen4, complete JSON objects are extracted from responses containing surrounding text; one non-extractable response in v5.1 is counted as incorrect.
 
 ### Per-class results
 
@@ -71,8 +81,28 @@ Each cell shows **recall (%) / F1**. F1 is reported as zero for classes with no 
 | v2.4 | 63.6 / 0.609 | 64.3 / 0.766 | 85.7 / 0.571 | 77.8 / 0.737 |
 | v3 | 63.6 / 0.467 | 21.4 / 0.343 | 71.4 / 0.385 | 66.7 / 0.667 |
 | v4 | 54.5 / 0.400 | 46.4 / 0.605 | 71.4 / 0.455 | 44.4 / 0.533 |
+| v5 | 72.7 / 0.533 | 75.0 / 0.808 | 71.4 / 0.714 | 55.6 / 0.714 |
+| v5.1 | 81.8 / 0.562 | 60.7 / 0.723 | 71.4 / 0.625 | 55.6 / 0.714 |
+| v5.2 | 81.8 / 0.562 | 75.0 / 0.824 | 71.4 / 0.769 | 55.6 / 0.714 |
+| v6 | 72.7 / 0.552 | 75.0 / 0.792 | 71.4 / 0.714 | 55.6 / 0.714 |
+| GPT-6.2 (XHigh) | 45.5 / 0.435 | 60.7 / 0.708 | 100 / 0.875 | 55.6 / 0.435 |
 
-Multi-line retrieval alone (v2.2) improved Disk full F1 but reduced overall accuracy (79/275 correct). The model never predicted Machine down. With few-shot prompting (v2.3), accuracy rose to 32/55; revised context management (v2.4) reached 38/55. Machine down and Disk full recall improved, but seven Machine down cases were still classified as Network disconnection. Dense retrieval (v3) reached 24/55, including one invalid JSON output counted as incorrect. Machine down recall dropped to 21.4%, with 11 cases predicted as Network disconnection. Hybrid retrieval (v4) reached 28/55, matching the majority-class baseline and improving on dense retrieval by four correct classifications. Machine down recall increased from 21.4% to 46.4%, with precision of 86.7%, but Disk full recall fell from 66.7% to 44.4%. BM25 with few-shot prompting and revised context management (v2.4) remained the best-performing configuration. One possible explanation is that semantically related chunks can displace log chunks containing exact diagnostic signatures in the fused ranking. This has not been verified. The BM25 wrapper did not forward its overlap argument in the inspected code (underlying default: 5); v3 and v4 use 10. Controlled comparisons and repeated runs are needed to isolate retrieval effects.
+### Findings
+
+Chunk retrieval alone (v2.2) reduced accuracy; few-shot prompting and revised context management improved it to 69.1% (v2.4). Dense and hybrid retrieval underperformed BM25 with Qwen3. One possible explanation is that semantically related chunks displace exact diagnostic signatures in the ranking.
+
+Qwen4 with BM25 reached 70.9% (v5). The longer prompt and larger retrieval budget in v5.1 yielded 65.5%; restoring the shorter prompt reached **72.7% (40/55)** with 513 tool calls. Most remaining errors are failures classified as Normal. Hybrid with Qwen4 (v6) reached 70.9% (39/55), compared with 50.9% for Qwen3 hybrid. Under Qwen4, BM25 and hybrid differ by only one correct classification; hybrid uses fewer tool calls but returns more log chunks and larger aggregate tool responses. Fewer calls do not establish lower latency or cost.
+
+| Qwen4 retrieval | Tool calls | Returned chunks | Empty results | Invalid JSON before extraction |
+| --- | ---: | ---: | ---: | ---: |
+| BM25 (v5.2) | 513 | 1,558 | 168 | 18 |
+| Hybrid (v6) | 349 | 1,746 | 0 | 8 |
+
+GPT-6.2 reached 61.8% (34/55), 10.9 percentage points below v5.2. It correctly identified all seven network disconnections but overpredicted Disk full (5/14 correct, versus 5/5 for v5.2), often inferring storage failures from worker health events and container evictions. Both Qwen agents' best configurations outperformed this external run.
+
+### Limitations
+
+The same 55 labeled applications were used for iterative development and evaluation, so these results do not establish held-out generalization. Prompting, retrieval limits, chunk overlap and token budgets vary across versions (early BM25 used an effective 5-line overlap rather than 10). The GPT-6.2 comparison is a best-effort system-level evaluation, not a controlled model benchmark: it used a different prompt and tools and correlated events across applications, whereas the Qwen agent investigated each application separately. External tool usage and reasoning consumption were not independently verified. Single-run differences require repeated experiments to assess reliability. The v5.2 and v6 user prompts differ only in the retrieval description, but actual server-side candidate limits, reasoning fallback use and inference costs cannot be independently verified from the saved responses.
 
 ## Architecture
 
@@ -95,9 +125,9 @@ flowchart TD
 
 ## Stack
 
-Python · Qwen3-8B · vLLM · RunPod Serverless · MCP · SentenceTransformers · NumPy · requests · LogHub · BM25S · BGE-M3 · Qdrant · RRF
+Python · Qwen3-8B · Qwen4-35B-A3B-FP8 · vLLM · RunPod Serverless · MCP · SentenceTransformers · NumPy · requests · LogHub · BM25S · BGE-M3 · Qdrant · RRF
 
 ## Future work
 
-- repeat single-run experiments under matched prompting, chunking and context budgets
-- investigate retrieval quality for exact diagnostic signatures and measure latency across versions
+- evaluate on held-out applications and repeat runs under matched settings
+- measure retrieval quality, token consumption, latency and cost under matched retrieval budgets

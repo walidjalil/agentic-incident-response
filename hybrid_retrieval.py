@@ -42,9 +42,9 @@ def reciprocal_rank_fusion(bm25_ranking, dense_ranking, k=60):
     ]
 
 
-def search_logs_hybrid(app, query, limit=2):
-    limit = min(limit, 5)
-    candidate_limit = 5
+def search_logs_hybrid(app, query, limit=5):
+    limit = min(limit, 10)
+    candidate_limit = 10
 
     bm25_ranking = search_logs_bm25_v2(
         app, query, limit=candidate_limit, chunk_size=50, overlap=10
@@ -62,7 +62,7 @@ if __name__ == "__main__":
         app = "application_1445062781478_0011"
         query = "container"
 
-        matches = search_logs_hybrid(app, query, limit=2)
+        matches = search_logs_hybrid(app, query, limit=5)
 
         for match in matches:
             print("Source:", match["source"])

@@ -112,6 +112,7 @@ from qdrant_client.models import Filter, FieldCondition, MatchValue
 
 
 def search_logs_dense(app, query, limit=5):
+    limit = min(limit, 10)
     query_embedding = model.encode(query, normalize_embeddings=True)
 
     query_filter = Filter(

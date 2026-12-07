@@ -230,7 +230,7 @@ async def main():
             evaluations.append(result)
 
             with open(
-                f"eval_results/eval_results_hybrid_rrf_run{run_counter}.jsonl",
+                f"eval_results/eval_results_qwen4_bm25_run{run_counter}.jsonl",
                 "a",
             ) as f:
                 f.write(json.dumps(result) + "\n")

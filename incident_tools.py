@@ -224,11 +224,11 @@ def search_logs_bm25_v1(
 def search_logs_bm25_v2(
     application_id: str,
     query: str,
-    limit: int = 2,
+    limit: int = 5,
     chunk_size: int = 50,
     overlap: int = 10,
 ):
-    limit = min(limit, 5)
+    limit = min(limit, 10)
     # Get documents and BM25 index from cache.
     # First call builds the index; later calls reuse it.
     docs, retriever = get_bm25_chunk_index_v2(
