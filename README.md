@@ -58,7 +58,7 @@ Evaluation uses 55 labeled LogHub Hadoop applications (11 Normal, 28 Machine dow
 | v2.1 | 5 | 30.2% | 0.333 | 0.257 |
 | v2.2 | 5 | 28.7% | 0.329 | 0.216 |
 | v2.3 | 1 | 58.2% | 0.570 | 0.598 |
-| v2.4 | 1 | 69.1% | 0.671 | 0.705 |
+| v2.4 | 1 | 61.8% | 0.616 | 0.622 |
 | v3 | 1 | 43.6% | 0.465 | 0.426 |
 | v4 | 1 | 50.9% | 0.498 | 0.533 |
 | v5 | 1 | 70.9% | 0.692 | 0.726 |
@@ -80,7 +80,7 @@ Each cell shows **recall (%) / F1**. F1 is reported as zero for classes with no 
 | v2.1 | 50.9 / 0.322 | 6.4 / 0.116 | 77.1 / 0.360 | 42.2 / 0.535 |
 | v2.2 | 52.7 / 0.343 | 0.0 / 0.000 | 77.1 / 0.316 | 51.1 / 0.657 |
 | v2.3 | 63.6 / 0.519 | 50.0 / 0.651 | 85.7 / 0.522 | 55.6 / 0.588 |
-| v2.4 | 63.6 / 0.609 | 64.3 / 0.766 | 85.7 / 0.571 | 77.8 / 0.737 |
+| v2.4 | 72.7 / 0.593 | 50.0 / 0.636 | 100 / 0.609 | 55.6 / 0.625 |
 | v3 | 63.6 / 0.467 | 21.4 / 0.343 | 71.4 / 0.385 | 66.7 / 0.667 |
 | v4 | 54.5 / 0.400 | 46.4 / 0.605 | 71.4 / 0.455 | 44.4 / 0.533 |
 | v5 | 72.7 / 0.533 | 75.0 / 0.808 | 71.4 / 0.714 | 55.6 / 0.714 |
@@ -92,7 +92,7 @@ Each cell shows **recall (%) / F1**. F1 is reported as zero for classes with no 
 
 ### Findings
 
-Few-shot prompting and revised context management increased Qwen3 accuracy from 28.7% (v2.2) to 69.1% (v2.4). Dense and hybrid retrieval underperformed BM25 with Qwen3; one possible explanation is that semantically related chunks displace exact diagnostic signatures in the ranking.
+Few-shot prompting increased Qwen3 accuracy from 28.7% (v2.2) to 58.2% (v2.3), followed by 61.8% (v2.4) with revised context management. Dense and hybrid retrieval underperformed BM25 with Qwen3; one possible explanation is that semantically related chunks displace exact diagnostic signatures in the ranking.
 
 Qwen4 retained the same core agent design with larger token and retrieval budgets. The expanded prompt (v5.1) performed worse than v5; returning to the shorter prompt produced the best result, **72.7% (40/55)**. Hybrid (v6) reached 70.9% (39/55), with 32% fewer tool calls but more returned chunks. This does not establish lower latency or cost.
 
