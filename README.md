@@ -65,8 +65,8 @@ Evaluation uses 55 labeled LogHub Hadoop applications (11 Normal, 28 Machine dow
 | v5.1 | 1 | 65.5% | 0.656 | 0.677 |
 | v5.2 | 1 | **72.7%** | **0.717** | **0.747** |
 | v6 | 1 | 70.9% | 0.693 | 0.722 |
-| GPT-6.2 zero-shot (XHigh) | 1 | 61.8% | 0.613 | 0.630 |
-| GPT-6.2 few-shot (XHigh) | 1 | 70.9% | 0.695 | 0.726 |
+| GPT-6.2 Sol zero-shot (XHigh) | 1 | 61.8% | 0.613 | 0.630 |
+| GPT-6.2 Sol few-shot (XHigh) | 1 | 70.9% | 0.695 | 0.726 |
 
 Majority-class baseline: 50.9% accuracy (always predicting Machine down).
 
