@@ -65,8 +65,8 @@ Evaluation uses 55 labeled LogHub Hadoop applications (11 Normal, 28 Machine dow
 | v5.1 | 1 | 65.5% | 0.656 | 0.677 |
 | v5.2 | 1 | **72.7%** | **0.717** | **0.747** |
 | v6 | 1 | 70.9% | 0.693 | 0.722 |
-| GPT-6.2 Sol zero-shot (XHigh) | 1 | 61.8% | 0.613 | 0.630 |
-| GPT-6.2 Sol few-shot (XHigh) | 1 | 70.9% | 0.695 | 0.726 |
+| GPT-6.2 Sol zero-shot (XHigh) Native GPT Harness | 1 | 61.8% | 0.613 | 0.630 |
+| GPT-6.2 Sol few-shot (XHigh) Native GPT Harness | 1 | 70.9% | 0.695 | 0.726 |
 
 Majority-class baseline: 50.9% accuracy (always predicting Machine down).
 
@@ -87,8 +87,8 @@ Each cell shows **recall (%) / F1**. F1 is reported as zero for classes with no 
 | v5.1 | 81.8 / 0.562 | 60.7 / 0.723 | 71.4 / 0.625 | 55.6 / 0.714 |
 | v5.2 | 81.8 / 0.562 | 75.0 / 0.824 | 71.4 / 0.769 | 55.6 / 0.714 |
 | v6 | 72.7 / 0.552 | 75.0 / 0.792 | 71.4 / 0.714 | 55.6 / 0.714 |
-| GPT-6.2 Sol zero-shot (XHigh) | 45.5 / 0.435 | 60.7 / 0.708 | 100 / 0.875 | 55.6 / 0.435 |
-| GPT-6.2 Sol few-shot (XHigh) | 63.6 / 0.483 | 78.6 / 0.815 | 71.4 / 0.769 | 55.6 / 0.714 |
+| GPT-6.2 Sol zero-shot (XHigh) Native GPT Harness | 45.5 / 0.435 | 60.7 / 0.708 | 100 / 0.875 | 55.6 / 0.435 |
+| GPT-6.2 Sol few-shot (XHigh) Native GPT Harness | 63.6 / 0.483 | 78.6 / 0.815 | 71.4 / 0.769 | 55.6 / 0.714 |
 
 ### Findings
 
